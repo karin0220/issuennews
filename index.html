@@ -47,11 +47,12 @@
       header {
         background: #ffffff;
         border-bottom: 1px solid var(--border-soft);
+        max-width: 520px;
+        margin: 0 auto;
+        width: 100%;
       }
 
       .header-inner {
-        max-width: 520px;
-        margin: 0 auto;
         padding: 10px 16px;
         display: flex;
         align-items: center;
@@ -59,7 +60,7 @@
       }
 
       .zum-logo {
-        height: 20px;
+        height: 22px; /* 여기서 로고 크기 조절 */
         display: block;
       }
 
@@ -185,8 +186,8 @@
       /* 하단 전광판 */
       .ticker-bar {
         position: fixed;
-        left: 0;
-        right: 0;
+        left: 50%;
+        transform: translateX(-50%);
         bottom: 0;
         height: 42px;
         background: var(--zum-blue);
@@ -195,10 +196,11 @@
         align-items: center;
         font-size: 13px;
         z-index: 10;
+        width: 100%;
+        max-width: 520px;
       }
 
       .ticker-inner {
-        max-width: 520px;
         margin: 0 auto;
         width: 100%;
         display: flex;
@@ -225,6 +227,18 @@
         animation: ticker-scroll 25s linear infinite;
       }
 
+      .ticker-item {
+        cursor: pointer;
+      }
+      .ticker-item:hover {
+        text-decoration: underline;
+      }
+
+      .ticker-sep {
+        margin: 0 12px;
+        opacity: 0.7;
+      }
+
       @keyframes ticker-scroll {
         0% {
           transform: translateX(0);
@@ -235,18 +249,22 @@
       }
 
       @media (max-width: 600px) {
+        header,
         main,
         .error {
           max-width: 100%;
+        }
+        header {
           border-left: none;
           border-right: none;
         }
         .header-inner {
-          max-width: 100%;
           padding-inline: 12px;
         }
-        .ticker-inner {
+        .ticker-bar {
           max-width: 100%;
+          left: 0;
+          transform: none;
         }
       }
     </style>
@@ -342,21 +360,42 @@
             keywordListEl.appendChild(li);
           });
 
-          // 전광판 텍스트
-          const titles = (data.articles || [])
-            .map((a) => a.title)
-            .filter(Boolean);
-          const tickerText =
-            titles.length > 0
-              ? titles.join("   •   ")
-              : "실시간 기사 정보를 불러오는 중입니다.";
+          // 전광판 기사 (클릭 가능)
+          const articles = (data.articles || []).filter(
+            (a) => a && a.title && a.link
+          );
+          const hasArticles = articles.length > 0;
 
           // 애니메이션 리셋
           tickerContentEl.style.animation = "none";
           void tickerContentEl.offsetWidth; // 리플로우
-          tickerContentEl.textContent = tickerText;
-          tickerContentEl.style.animation = "";
-          tickerContentEl.classList.add("ticker-content");
+          tickerContentEl.innerHTML = "";
+
+          if (!hasArticles) {
+            tickerContentEl.textContent =
+              "실시간 기사 정보를 불러오는 중입니다.";
+          } else {
+            articles.forEach((article, idx) => {
+              const span = document.createElement("span");
+              span.className = "ticker-item";
+              span.textContent = article.title;
+              span.dataset.link = article.link;
+              span.addEventListener("click", (e) => {
+                e.stopPropagation();
+                window.open(article.link, "_blank");
+              });
+              tickerContentEl.appendChild(span);
+
+              if (idx < articles.length - 1) {
+                const sep = document.createElement("span");
+                sep.className = "ticker-sep";
+                sep.textContent = "•";
+                tickerContentEl.appendChild(sep);
+              }
+            });
+          }
+
+          tickerContentEl.style.animation = "ticker-scroll 25s linear infinite";
         } catch (e) {
           console.error(e);
           errorBox.style.display = "block";
