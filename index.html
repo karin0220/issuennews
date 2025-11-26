@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>실시간 뉴스 랭킹 & AI 요약 데모</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- Pretendard 웹폰트 -->
+    <link
+      rel="stylesheet"
+      as="style"
+      crossorigin
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"
+    />
+
+    <style>
+      :root {
+        --zum-blue: #0052ff;
+        --bg-page: #f4f5f7;
+        --border-soft: #e5e7eb;
+        --text-main: #111827;
+        --text-sub: #6b7280;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: var(--bg-page);
+        color: var(--text-main);
+        font-family: "Pretendard", -apple-system, BlinkMacSystemFont, system-ui,
+          Roboto, "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo",
+          "Noto Sans KR", "Malgun Gothic", sans-serif;
+      }
+
+      body {
+        display: flex;
+        flex-direction: column;
+        padding-bottom: 42px; /* 하단 전광판 높이 보정 */
+      }
+
+      /* 헤더 */
+      header {
+        background: #ffffff;
+        border-bottom: 1px solid var(--border-soft);
+      }
+
+      .header-inner {
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 10px 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .zum-logo {
+        height: 20px;
+        display: block;
+      }
+
+      .title-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .title-wrap h1 {
+        font-size: 18px;
+        margin: 0;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      #updated-at {
+        font-size: 11px;
+        color: var(--text-sub);
+      }
+
+      /* 메인 컨테이너 */
+      main {
+        flex: 1;
+        width: 100%;
+        max-width: 520px;
+        margin: 0 auto;
+        background: #ffffff;
+        border-left: 1px solid var(--border-soft);
+        border-right: 1px solid var(--border-soft);
+        border-bottom: 1px solid var(--border-soft);
+      }
+
+      .section-title {
+        font-size: 13px;
+        font-weight: 600;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border-soft);
+        background: #f9fafb;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .section-title::before {
+        content: "";
+        width: 4px;
+        height: 14px;
+        border-radius: 999px;
+        background: var(--zum-blue);
+        display: inline-block;
+      }
+
+      /* 키워드 리스트 */
+      ul.keyword-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      ul.keyword-list li {
+        padding: 10px 16px;
+        border-bottom: 1px solid #f3f4f6;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        background: #ffffff;
+      }
+      ul.keyword-list li:hover {
+        background: #f3f4ff;
+      }
+      ul.keyword-list li.active {
+        background: #e5ecff;
+        font-weight: 600;
+      }
+
+      .rank-badge {
+        width: 18px;
+        text-align: right;
+        font-size: 12px;
+        color: var(--text-sub);
+      }
+
+      .keyword-text {
+        flex: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .state-badge {
+        font-size: 11px;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: #eef2ff;
+        color: var(--zum-blue);
+        flex-shrink: 0;
+      }
+      .state-badge.up {
+        background: #ecfdf3;
+        color: #16a34a;
+      }
+      .state-badge.new {
+        background: #fef3c7;
+        color: #d97706;
+      }
+
+      .error {
+        width: 100%;
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 10px 16px;
+        font-size: 13px;
+        background: #fef2f2;
+        color: #b91c1c;
+        border-left: 1px solid #fee2e2;
+        border-right: 1px solid #fee2e2;
+        border-bottom: 1px solid #fee2e2;
+      }
+
+      /* 하단 전광판 */
+      .ticker-bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 42px;
+        background: var(--zum-blue);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        font-size: 13px;
+        z-index: 10;
+      }
+
+      .ticker-inner {
+        max-width: 520px;
+        margin: 0 auto;
+        width: 100%;
+        display: flex;
+        align-items: center;
+      }
+
+      .ticker-label {
+        padding: 0 10px 0 16px;
+        font-weight: 600;
+        font-size: 12px;
+        white-space: nowrap;
+        border-right: 1px solid rgba(255, 255, 255, 0.25);
+      }
+
+      .ticker-viewport {
+        overflow: hidden;
+        flex: 1;
+      }
+
+      .ticker-content {
+        display: inline-block;
+        padding-left: 100%;
+        white-space: nowrap;
+        animation: ticker-scroll 25s linear infinite;
+      }
+
+      @keyframes ticker-scroll {
+        0% {
+          transform: translateX(0);
+        }
+        100% {
+          transform: translateX(-100%);
+        }
+      }
+
+      @media (max-width: 600px) {
+        main,
+        .error {
+          max-width: 100%;
+          border-left: none;
+          border-right: none;
+        }
+        .header-inner {
+          max-width: 100%;
+          padding-inline: 12px;
+        }
+        .ticker-inner {
+          max-width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-inner">
+        <img
+          src="https://m.zum.com/static/img/zum-logo.6e7e96fd.svg"
+          alt="zum 로고"
+          class="zum-logo"
+        />
+        <div class="title-wrap">
+          <h1>실시간 뉴스 랭킹 &amp; AI 요약 데모</h1>
+          <span id="updated-at"></span>
+        </div>
+      </div>
+    </header>
+
+    <div id="error-box" class="error" style="display: none;"></div>
+
+    <main>
+      <div class="section-title">실시간 급상승 키워드 TOP 10</div>
+      <ul id="keyword-list" class="keyword-list"></ul>
+    </main>
+
+    <!-- 하단 고정 전광판 -->
+    <div class="ticker-bar">
+      <div class="ticker-inner">
+        <div class="ticker-label">실시간 기사</div>
+        <div class="ticker-viewport">
+          <div id="ticker-content" class="ticker-content">
+            로딩 중입니다...
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      async function loadRealtime() {
+        const errorBox = document.getElementById("error-box");
+        const keywordListEl = document.getElementById("keyword-list");
+        const updatedAtEl = document.getElementById("updated-at");
+        const tickerContentEl = document.getElementById("ticker-content");
+
+        try {
+          errorBox.style.display = "none";
+          errorBox.textContent = "";
+
+          const res = await fetch("https://api.signal.bz/news/realtime");
+          if (!res.ok) {
+            throw new Error("API 응답 상태 코드: " + res.status);
+          }
+          const data = await res.json();
+
+          // 업데이트 시간
+          if (data.now) {
+            const date = new Date(data.now);
+            updatedAtEl.textContent =
+              "업데이트: " + date.toLocaleString("ko-KR");
+          } else {
+            updatedAtEl.textContent = "";
+          }
+
+          // 키워드 리스트 렌더링
+          keywordListEl.innerHTML = "";
+          (data.top10 || []).forEach((item) => {
+            const li = document.createElement("li");
+            const summaryUrl = item.summary + "&mode=light";
+
+            li.innerHTML = `
+              <span class="rank-badge">${item.rank}</span>
+              <span class="keyword-text">${item.keyword}</span>
+              <span class="state-badge ${
+                item.state === "+"
+                  ? "up"
+                  : item.state === "n"
+                  ? "new"
+                  : ""
+              }">
+                ${stateLabel(item.state)}
+              </span>
+            `;
+
+            li.addEventListener("click", () => {
+              document
+                .querySelectorAll("#keyword-list li")
+                .forEach((el) => el.classList.remove("active"));
+              li.classList.add("active");
+              window.open(summaryUrl, "_blank");
+            });
+
+            keywordListEl.appendChild(li);
+          });
+
+          // 전광판 텍스트
+          const titles = (data.articles || [])
+            .map((a) => a.title)
+            .filter(Boolean);
+          const tickerText =
+            titles.length > 0
+              ? titles.join("   •   ")
+              : "실시간 기사 정보를 불러오는 중입니다.";
+
+          // 애니메이션 리셋
+          tickerContentEl.style.animation = "none";
+          void tickerContentEl.offsetWidth; // 리플로우
+          tickerContentEl.textContent = tickerText;
+          tickerContentEl.style.animation = "";
+          tickerContentEl.classList.add("ticker-content");
+        } catch (e) {
+          console.error(e);
+          errorBox.style.display = "block";
+          errorBox.textContent =
+            "데이터를 불러오는 중 문제가 발생했습니다: " + e.message;
+        }
+      }
+
+      function stateLabel(state) {
+        switch (state) {
+          case "s":
+            return "유지";
+          case "+":
+            return "상승";
+          case "n":
+            return "NEW";
+          default:
+            return state || "-";
+        }
+      }
+
+      loadRealtime();
+      setInterval(loadRealtime, 60 * 1000);
+    </script>
+  </body>
+</html>
